@@ -12,8 +12,9 @@ patterns, and includes vulnerable and secure code examples for each topic.
 
 Relevant standards: OWASP A03:2021 (Injection), OWASP A05:2021 (Security
 Misconfiguration), OWASP A07:2021 (Identification and Authentication Failures),
-CWE-79 (XSS), CWE-346 (Origin Validation Error), CWE-922 (Insecure Storage of
-Sensitive Information).
+OWASP A04:2021 (Insecure Design), CWE-79 (XSS), CWE-346 (Origin Validation
+Error), CWE-598 (Use of GET Request Method With Sensitive Query Strings),
+CWE-922 (Insecure Storage of Sensitive Information).
 
 ---
 
@@ -985,6 +986,134 @@ location\.replace\s*\(.*(?:URLSearchParams|location\.search|location\.hash)
 window\.open\s*\(.*(?:URLSearchParams|location\.search|location\.hash)
 ```
 
+## 9. Password Forms Submitted as GET
+
+A `<form>` without a `method` attribute uses `method="get"`. When the browser
+submits it natively, it navigates to the `action` URL (the current URL when
+`action` is absent) with every named field in the query string. A password
+form that relies on a JavaScript submit handler is submitted natively in two
+situations:
+
+- JavaScript is disabled, blocked, or a script fails to load.
+- The user presses Enter before the page script has registered its handler
+  (slow network, large bundle, server-rendered page before hydration).
+
+The passwords then land in browser history, in the access logs of every
+reverse proxy and web server on the path, and, under the default referrer
+policy, in the `Referer` header of same-origin requests from the next page.
+This is CWE-598 (Use of GET Request Method With Sensitive Query Strings),
+mapped to OWASP A04:2021 (Insecure Design).
+
+Real case: netresearch/ldap-selfservice-password-changer had no `method` on
+its change-password, reset-password and forgot-password forms. With JavaScript
+off, Enter on the change page navigated to
+`/?username=…&current_password=…&new_password=…&confirm_password=…`, and on
+the reset page to `/reset-password?new_password=…&confirm_password=…`. The
+forgot-password form has no password field; a native submit of it puts the
+username or e-mail address in the URL. Fixed in
+[netresearch/ldap-selfservice-password-changer#741](https://github.com/netresearch/ldap-selfservice-password-changer/pull/741).
+
+### Vulnerable Example
+
+```html
+<!-- VULNERABLE: no method, so a native submit is a GET with the passwords in the URL -->
+<form id="change-password">
+  <input name="username" autocomplete="username">
+  <input type="password" name="current_password">
+  <input type="password" name="new_password">
+  <button type="submit">Change password</button>
+</form>
+<script type="module" src="/js/app.js"></script> <!-- calls preventDefault() and POSTs JSON -->
+```
+
+### Secure Example
+
+```html
+<!-- SECURE: POST, and the form cannot be submitted until the handler exists -->
+<form id="change-password" method="post">
+  <noscript><p>This form requires JavaScript.</p></noscript>
+  <input name="username" autocomplete="username">
+  <input type="password" name="current_password">
+  <input type="password" name="new_password">
+  <!-- autocomplete="off": Firefox otherwise restores the enabled state on reload -->
+  <button type="submit" disabled autocomplete="off">Change password</button>
+</form>
+```
+
+```javascript
+// Register the handler first, then enable the button.
+const form = document.getElementById('change-password');
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  // ... fetch('/api/...', { method: 'POST', body: JSON.stringify(...) })
+});
+form.querySelector('button[type="submit"]').disabled = false;
+```
+
+`method="post"` alone is a complete fix only when the `action` endpoint
+accepts a form-encoded POST and handles it. When the endpoint accepts only JSON
+from the script, a native POST still goes to the page URL, fails or is ignored,
+and the user sees no result. The form then also has to stay unusable until the
+handler is registered: render the submit button `disabled`, enable it in the
+same code that registers the handler, and tell users without JavaScript why
+the form does not work (`<noscript>`). Serve the script under a versioned URL
+so a cached older script cannot run against a newer template that ships the
+button disabled.
+
+### Detection Patterns
+
+Look in server-side templates of every engine (`.html`, `.htm`, `.twig`,
+`.tmpl`, `.gohtml`, `.tpl`, `.php`, `.erb`, `.hbs`, `.j2`, `.jinja`, `.njk`,
+`.cshtml`) for a `<form>` tag without `method="post"`
+whose body contains a password field. Two things make a pattern on
+`type="password"` miss real cases:
+
+- The `<form>` tag and its attributes often span several lines.
+- The input is often rendered by a partial or component. In the real case
+  above the page template held `{{ template "input" InputOpts
+  "current_password" … "password" … }}`, and the partial rendered
+  `type="{{ .Type }}"`, so the string `type="password"` existed in no source
+  file.
+
+Match the whole file as one record and look for the word `password` anywhere
+between the tag and `</form>`:
+
+```
+# <form> without method="post" whose body mentions "password" (PCRE, case-insensitive, file as one record)
+<form\b(?![^>]*\bmethod\s*=\s*["']?post\b)[^>]*>(?:(?!</form)[\s\S])*?password
+```
+
+```bash
+# GNU grep: -z reads each file as one record, so the pattern spans lines
+grep -rlzPi --include='*.html' --include='*.twig' --include='*.tmpl' \
+  --include='*.php' --exclude-dir=node_modules --exclude-dir=vendor \
+  '<form\b(?![^>]*\bmethod\s*=\s*["\x27]?post\b)[^>]*>(?:(?!</form)[\s\S])*?password' .
+```
+
+The pattern is a heuristic. It also reports a form whose label or help text
+mentions "password" (a forgot-password form, which still leaks the username or
+e-mail address), and it misses forms whose tag a framework renders: TYPO3
+Fluid `<f:form>`, Symfony `form_start()`. Component markup (JSX, Vue, Svelte)
+is left out on purpose: a client-rendered form does not exist before its
+script runs, but a server-rendered one (Next.js, Nuxt, SvelteKit) can be
+submitted before hydration. Check those in the rendered HTML. A `method` set
+by a template expression (`method="{{ m }}"`) and `method="dialog"` are
+reported too; confirm the rendered value.
+
+### Verification
+
+1. Open the page with JavaScript disabled (browser settings, or Chromium with
+   `--blink-settings=scriptEnabled=false`), fill the form with synthetic
+   values, and press Enter in the last field.
+2. Read the address bar and the server or proxy access log. A finding shows
+   the field names and values in the query string. After the fix, no
+   navigation happens (button disabled) or a POST is sent, and the URL stays
+   unchanged.
+3. With JavaScript enabled, throttle the network, reload, and press Enter
+   before the script has loaded. The result must be the same as in step 2.
+4. In Firefox, reload the page with scripts blocked and check that the submit
+   button is still disabled.
+
 ---
 
 ## Prevention Checklist
@@ -1039,3 +1168,9 @@ window\.open\s*\(.*(?:URLSearchParams|location\.search|location\.hash)
 - [ ] Prefer relative paths for same-site redirects, and return the parsed same-origin `href` rather than a path string
 - [ ] Run the sanitizer against a payload table (backslash, tab/LF/CR, dot segments, `//host`, userinfo) kept as regression tests
 - [ ] Log and alert on blocked redirect attempts
+
+### Password Forms
+- [ ] Every `<form>` that contains a password field declares `method="post"`
+- [ ] A form submitted by JavaScript keeps its submit button `disabled` until the handler is registered, when the endpoint does not accept a native form POST
+- [ ] Such a form shows a `<noscript>` notice and serves its script under a versioned URL
+- [ ] Verify with JavaScript disabled: pressing Enter puts no field in the URL
