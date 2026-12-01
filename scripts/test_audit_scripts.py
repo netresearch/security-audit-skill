@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: Lufox Digital GmbH
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["pyyaml==6.0.3"]
+# ///
 """Behavioural tests for the shell audit scripts under skills/security-audit/scripts/."""
 
 import http.server
@@ -12,6 +16,8 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / "skills" / "security-audit" / "scripts"
@@ -735,6 +741,149 @@ class NpmAuditRegistryTest(unittest.TestCase):
                 Path(project, ".npmrc").unlink()
                 shared = self.plant_workspace_root(tmp)
                 self.audit(script, tmp, project, TMPDIR=str(shared))
+
+
+CHECKPOINTS = REPO_ROOT / "skills" / "security-audit" / "checkpoints.yaml"
+
+# Per grep-based checkpoint: a file it searches and a line it must flag.
+GREP_FIXTURES = {
+    "SA-08": ("Classes/A.php", "$x = LIBXML_NOENT;\n"),
+    "SA-08b": ("Classes/A.php", "$x = LIBXML_DTDLOAD;\n"),
+    "SA-09": ("Classes/A.php", "libxml_disable_entity_loader(false);\n"),
+    "SA-13": ("Classes/A.php", "echo $x;\n"),
+    "SA-58": ("Classes/FooClient.php", "throw new RuntimeException('x');\n"),
+    "SA-IAC-02": ("Dockerfile", "COPY .env /app/\n"),
+    "SA-IAC-03": ("Dockerfile", "ARG API_KEY\n"),
+    "SA-IAC-04": ("Dockerfile", "FROM ubuntu\n"),
+    "SA-IAC-05": ("docker-compose.yml", "    privileged: true\n"),
+    "SA-IAC-06": ("docker-compose.yml", "      - /var/run/docker.sock:/x\n"),
+    "SA-IAC-07": ("k8s/pod.yaml", "  runAsUser: 0\n"),
+    "SA-IAC-08": ("k8s/pod.yaml", "  hostNetwork: true\n"),
+    "SA-IAC-09": ("main.tf", 'cidr_blocks = ["0.0.0.0/0"]\n'),
+    "SA-IAC-10": ("main.tf", 'acl = "public-read"\n'),
+    "SA-FE-03": ("a.js", "eval(x);\n"),
+    "SA-FE-04": ("a.js", "localStorage.setItem('token', t);\n"),
+    "SA-FE-05": ("a.js", "h('Access-Control-Allow-Origin', '*');\n"),
+    "SA-FE-06": ("a.js", "new Function ('a');\n"),
+    "SA-FE-07": (
+        "a.html",
+        '<form action="/login">\n<input type="password">\n</form>\n',
+    ),
+    "SA-AI-01": ("CLAUDE.md", 'api_key = "sk-abc"\n'),
+    "SA-AI-03": ("SKILL.md", "allowed-tools: Bash(*)\n"),
+    "SA-AI-04": ("mcp.json", '{"version": "latest"}\n'),
+}
+
+
+def grep_checkpoints() -> dict:
+    """Every checkpoint whose command runs `grep -rq`, keyed by id."""
+    data = yaml.safe_load(CHECKPOINTS.read_text())
+    found = {}
+    for section in ("mechanical", "llm_reviews"):
+        for checkpoint in data[section]:
+            text = (
+                checkpoint.get("pattern")
+                or checkpoint.get("command")
+                or checkpoint.get("target")
+                or ""
+            )
+            if checkpoint.get("type") in ("command", "script") and "grep -rq" in text:
+                found[checkpoint["id"]] = text
+    return found
+
+
+def run_checkpoint(text: str, project: str) -> int:
+    """Run a checkpoint command the way automated-assessment's runner does.
+
+    A multi-line body runs as a script file, a one-line command through
+    bash's standard input; output is discarded and only the exit code counts.
+    """
+    if "\n" in text.strip():
+        with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as script:
+            script.write(text + "\n")
+        try:
+            result = subprocess.run(
+                ["bash", script.name],
+                cwd=project,
+                capture_output=True,
+                check=False,
+                timeout=60,
+            )
+        finally:
+            os.unlink(script.name)
+    else:
+        result = subprocess.run(
+            ["bash"],
+            input=text.encode(),
+            cwd=project,
+            capture_output=True,
+            check=False,
+            timeout=60,
+        )
+    return result.returncode
+
+
+class GrepCheckpointTest(unittest.TestCase):
+    """Exit 1 of grep (no match) passes; a match or a read error fails."""
+
+    def setUp(self) -> None:
+        self.checkpoints = grep_checkpoints()
+
+    def outcome(self, checkpoint_id: str, content: str | None, readable=True) -> int:
+        path, _ = GREP_FIXTURES[checkpoint_id]
+        with tempfile.TemporaryDirectory() as project:
+            target = Path(project, path)
+            if content is not None:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content)
+                if not readable:
+                    target.chmod(0)
+            try:
+                return run_checkpoint(self.checkpoints[checkpoint_id], project)
+            finally:
+                if target.exists():
+                    target.chmod(0o644)
+
+    def test_every_grep_checkpoint_has_a_fixture(self) -> None:
+        self.assertEqual(sorted(self.checkpoints), sorted(GREP_FIXTURES))
+
+    def test_a_project_without_the_targets_passes(self) -> None:
+        for checkpoint_id in GREP_FIXTURES:
+            with self.subTest(checkpoint_id):
+                self.assertEqual(self.outcome(checkpoint_id, None), 0)
+
+    def test_a_target_without_a_match_passes(self) -> None:
+        for checkpoint_id in GREP_FIXTURES:
+            with self.subTest(checkpoint_id):
+                self.assertEqual(self.outcome(checkpoint_id, "clean\n"), 0)
+
+    def test_a_match_fails(self) -> None:
+        for checkpoint_id, (_, content) in GREP_FIXTURES.items():
+            with self.subTest(checkpoint_id):
+                self.assertNotEqual(self.outcome(checkpoint_id, content), 0)
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads a file without permissions")
+    def test_an_unreadable_target_fails(self) -> None:
+        for checkpoint_id in GREP_FIXTURES:
+            with self.subTest(checkpoint_id):
+                self.assertNotEqual(
+                    self.outcome(checkpoint_id, "clean\n", readable=False), 0
+                )
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads a file without permissions")
+    def test_sa15_an_unreadable_renovate_config_fails(self) -> None:
+        data = yaml.safe_load(CHECKPOINTS.read_text())
+        (sa15,) = [c for c in data["mechanical"] if c["id"] == "SA-15"]
+        with tempfile.TemporaryDirectory() as project:
+            Path(project, "composer.json").write_text("{}\n")
+            config = Path(project, "renovate.json")
+            config.write_text("{}\n")
+            self.assertEqual(run_checkpoint(sa15["command"], project), 0)
+            config.chmod(0)
+            try:
+                self.assertNotEqual(run_checkpoint(sa15["command"], project), 0)
+            finally:
+                config.chmod(0o644)
 
 
 if __name__ == "__main__":
