@@ -1060,6 +1060,11 @@ the form does not work (`<noscript>`). Serve the script under a versioned URL
 so a cached older script cannot run against a newer template that ships the
 button disabled.
 
+A submit button with `formmethod="get"` overrides the form's `method="post"`
+for submits through that button. Check every submit button of a password form
+for `formmethod` (and `formaction`), and test each one in the verification
+below.
+
 ### Detection Patterns
 
 Look in server-side templates of every engine (`.html`, `.htm`, `.twig`,
@@ -1085,8 +1090,11 @@ between the tag and `</form>`:
 
 ```bash
 # GNU grep: -z reads each file as one record, so the pattern spans lines
-grep -rlzPi --include='*.html' --include='*.twig' --include='*.tmpl' \
-  --include='*.php' --exclude-dir=node_modules --exclude-dir=vendor \
+grep -rlzPi --include='*.html' --include='*.htm' --include='*.twig' \
+  --include='*.tmpl' --include='*.gohtml' --include='*.tpl' --include='*.php' \
+  --include='*.erb' --include='*.hbs' --include='*.j2' --include='*.jinja' \
+  --include='*.njk' --include='*.cshtml' \
+  --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=vendor \
   '<form\b(?!(?:<[?%][\s\S]*?[?%]>|[^>])*?\smethod\s*=\s*["\x27]?post(?![\w-]))(?:<[?%][\s\S]*?[?%]>|[^>])*>(?:(?!</form)[\s\S])*?password' .
 ```
 
@@ -1094,9 +1102,11 @@ The pattern is a heuristic. It also reports a form whose label or help text
 mentions "password" (a forgot-password form, which still leaks the username or
 e-mail address), and it misses forms whose tag a framework renders: TYPO3
 Fluid `<f:form>`, Symfony `form_start()`. Component markup (JSX, Vue, Svelte)
-is left out on purpose: a client-rendered form does not exist before its
-script runs, but a server-rendered one (Next.js, Nuxt, SvelteKit) can be
-submitted before hydration. Check those in the rendered HTML. A `method` set
+is left out of the pattern: such a form can still exist before its submit
+handler is registered, when the script renders it first and binds the handler
+later (after an await, in a later effect), and a server-rendered one (Next.js,
+Nuxt, SvelteKit) can be submitted before hydration. Check those in the rendered
+HTML and in the order the script creates the form and registers the handler. A `method` set
 by a template expression (`method="{{ m }}"`) and `method="dialog"` are
 reported too; confirm the rendered value.
 
@@ -1107,8 +1117,8 @@ reported too; confirm the rendered value.
    values, and press Enter in the last field.
 2. Read the address bar and the server or proxy access log. A finding shows
    the field names and values in the query string. After the fix, no
-   navigation happens (button disabled) or a POST is sent, and the URL stays
-   unchanged.
+   navigation happens (button disabled) or a POST is sent; the address bar may
+   then show the `action` URL, but never the field values.
 3. With JavaScript enabled, throttle the network, reload, and press Enter
    before the script has loaded. The result must be the same as in step 2.
 4. In Firefox, reload the page with scripts blocked and check that the submit
@@ -1171,6 +1181,7 @@ reported too; confirm the rendered value.
 
 ### Password Forms
 - [ ] Every `<form>` that contains a password field declares `method="post"`
+- [ ] No submit button of such a form overrides it with `formmethod="get"`
 - [ ] A form submitted by JavaScript keeps its submit button `disabled` until the handler is registered, when the endpoint does not accept a native form POST
 - [ ] Such a form shows a `<noscript>` notice and serves its script under a versioned URL
 - [ ] Verify with JavaScript disabled: pressing Enter puts no field in the URL
