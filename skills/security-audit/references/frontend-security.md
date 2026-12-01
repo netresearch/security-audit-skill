@@ -1061,9 +1061,10 @@ so a cached older script cannot run against a newer template that ships the
 button disabled.
 
 A submit button with `formmethod="get"` overrides the form's `method="post"`
-for submits through that button. Check every submit button of a password form
-for `formmethod` (and `formaction`), and test each one in the verification
-below.
+for submits through that button, and an invalid value (`formmethod="pot"`)
+means GET as well. Check every submit button of a password form for
+`formmethod` (and `formaction`), and test each one in the verification below:
+Enter in a field submits only through the first button.
 
 ### Detection Patterns
 
@@ -1098,7 +1099,11 @@ grep -rlzPi --include='*.html' --include='*.htm' --include='*.twig' \
   '<form\b(?!(?:<[?%][\s\S]*?[?%]>|[^>])*?\smethod\s*=\s*["\x27]?post(?![\w-]))(?:<[?%][\s\S]*?[?%]>|[^>])*>(?:(?!</form)[\s\S])*?password' .
 ```
 
-The pattern is a heuristic. It also reports a form whose label or help text
+The pattern is a regular expression over template source, not an HTML parser.
+A `>` inside a quoted attribute value, `</form` inside an HTML comment, or
+server code inside the tag can make it miss a form or report a correct one;
+confirm each hit, and check the rendered HTML where the template is unusual.
+It also reports a form whose label or help text
 mentions "password" (a forgot-password form, which still leaks the username or
 e-mail address), and it misses forms whose tag a framework renders: TYPO3
 Fluid `<f:form>`, Symfony `form_start()`. Component markup (JSX, Vue, Svelte)
@@ -1181,7 +1186,7 @@ reported too; confirm the rendered value.
 
 ### Password Forms
 - [ ] Every `<form>` that contains a password field declares `method="post"`
-- [ ] No submit button of such a form overrides it with `formmethod="get"`
+- [ ] No submit button of such a form has a `formmethod` other than `post`; an invalid value such as `formmethod="pot"` means GET
 - [ ] A form submitted by JavaScript keeps its submit button `disabled` until the handler is registered, when the endpoint does not accept a native form POST
 - [ ] Such a form shows a `<noscript>` notice and serves its script under a versioned URL
 - [ ] Verify with JavaScript disabled: pressing Enter puts no field in the URL
