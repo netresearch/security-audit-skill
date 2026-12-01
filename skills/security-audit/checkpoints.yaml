@@ -798,7 +798,7 @@ mechanical:
 
   - id: SA-FE-07
     type: command
-    pattern: "! grep -rqzPi --include='*.html' --include='*.htm' --include='*.twig' --include='*.tmpl' --include='*.gohtml' --include='*.tpl' --include='*.php' --include='*.erb' --include='*.hbs' --include='*.j2' --include='*.jinja' --include='*.njk' --include='*.cshtml' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build '<form\\b(?![^>]*\\bmethod\\s*=\\s*[\"\\x27]?post\\b)[^>]*>(?:(?!</form)[\\s\\S])*?password' . 2>/dev/null"
+    pattern: "! grep -rqzPi --include='*.html' --include='*.htm' --include='*.twig' --include='*.tmpl' --include='*.gohtml' --include='*.tpl' --include='*.php' --include='*.erb' --include='*.hbs' --include='*.j2' --include='*.jinja' --include='*.njk' --include='*.cshtml' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build '<form\\b(?!(?:<[?%][\\s\\S]*?[?%]>|[^>])*?\\bmethod\\s*=\\s*[\"\\x27]?post\\b)(?:<[?%][\\s\\S]*?[?%]>|[^>])*>(?:(?!</form)[\\s\\S])*?password' . 2>/dev/null"
     severity: warning
     desc: "A <form> without method=\"post\" whose body mentions a password is submitted as GET when JavaScript is off or before the submit handler is registered, putting the passwords in the URL, browser history and access logs (CWE-598). Declare method=\"post\"; when the endpoint accepts only JSON, also keep the submit button disabled until the handler is registered. Heuristic: matches the word password anywhere in the form body, so also forms with password labels; framework-rendered tags (f:form, form_start) and component files (JSX, Vue, Svelte) are not covered, and method=\"dialog\" is reported too. See references/frontend-security.md section 9."
 

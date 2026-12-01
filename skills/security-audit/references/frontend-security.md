@@ -1080,14 +1080,14 @@ between the tag and `</form>`:
 
 ```
 # <form> without method="post" whose body mentions "password" (PCRE, case-insensitive, file as one record)
-<form\b(?![^>]*\bmethod\s*=\s*["']?post\b)[^>]*>(?:(?!</form)[\s\S])*?password
+<form\b(?!(?:<[?%][\s\S]*?[?%]>|[^>])*?\bmethod\s*=\s*["']?post\b)(?:<[?%][\s\S]*?[?%]>|[^>])*>(?:(?!</form)[\s\S])*?password
 ```
 
 ```bash
 # GNU grep: -z reads each file as one record, so the pattern spans lines
 grep -rlzPi --include='*.html' --include='*.twig' --include='*.tmpl' \
   --include='*.php' --exclude-dir=node_modules --exclude-dir=vendor \
-  '<form\b(?![^>]*\bmethod\s*=\s*["\x27]?post\b)[^>]*>(?:(?!</form)[\s\S])*?password' .
+  '<form\b(?!(?:<[?%][\s\S]*?[?%]>|[^>])*?\bmethod\s*=\s*["\x27]?post\b)(?:<[?%][\s\S]*?[?%]>|[^>])*>(?:(?!</form)[\s\S])*?password' .
 ```
 
 The pattern is a heuristic. It also reports a form whose label or help text
