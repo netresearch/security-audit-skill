@@ -775,28 +775,38 @@ GREP_FIXTURES = {
 }
 
 
-def grep_checkpoints() -> dict:
-    """Every checkpoint whose command runs `grep -rq`, keyed by id."""
+def command_checkpoints() -> dict:
+    """The command text of every command or script checkpoint, keyed by id."""
     data = yaml.safe_load(CHECKPOINTS.read_text())
     found = {}
     for section in ("mechanical", "llm_reviews"):
         for checkpoint in data[section]:
-            text = (
-                checkpoint.get("pattern")
-                or checkpoint.get("command")
-                or checkpoint.get("target")
-                or ""
-            )
-            if checkpoint.get("type") in ("command", "script") and "grep -rq" in text:
-                found[checkpoint["id"]] = text
+            if checkpoint.get("type") in ("command", "script"):
+                found[checkpoint["id"]] = (
+                    checkpoint.get("pattern")
+                    or checkpoint.get("command")
+                    or checkpoint.get("target")
+                    or ""
+                )
     return found
 
 
+def grep_checkpoints() -> dict:
+    """The checkpoints that pass only on grep's exit 1, keyed by id."""
+    return {
+        checkpoint_id: text
+        for checkpoint_id, text in command_checkpoints().items()
+        if "grep -" in text and ("test $? -eq 1" in text or "0) exit 1 ;;" in text)
+    }
+
+
 def run_checkpoint(text: str, project: str) -> int:
-    """Run a checkpoint command the way automated-assessment's runner does.
+    """Run a checkpoint's command text in `project` and return the exit code.
 
     A multi-line body runs as a script file, a one-line command through
-    bash's standard input; output is discarded and only the exit code counts.
+    bash's standard input, as automated-assessment's runner does. The text
+    comes from PyYAML, not the runner's own YAML reading, and the runner's
+    allowlist is not applied.
     """
     if "\n" in text.strip():
         with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as script:
@@ -829,7 +839,13 @@ class GrepCheckpointTest(unittest.TestCase):
     def setUp(self) -> None:
         self.checkpoints = grep_checkpoints()
 
-    def outcome(self, checkpoint_id: str, content: str | None, readable=True) -> int:
+    def outcome(
+        self,
+        checkpoint_id: str,
+        content: str | None,
+        readable=True,
+        unrelated_unreadable_dir=False,
+    ) -> int:
         path, _ = GREP_FIXTURES[checkpoint_id]
         with tempfile.TemporaryDirectory() as project:
             target = Path(project, path)
@@ -838,14 +854,28 @@ class GrepCheckpointTest(unittest.TestCase):
                 target.write_text(content)
                 if not readable:
                     target.chmod(0)
+            # A database volume of another owner, as a bind mount leaves it.
+            volume = Path(project, "data", "db")
+            if unrelated_unreadable_dir:
+                volume.mkdir(parents=True)
+                Path(volume, "ibdata1").write_text("x\n")
+                volume.chmod(0)
             try:
                 return run_checkpoint(self.checkpoints[checkpoint_id], project)
             finally:
                 if target.exists():
                     target.chmod(0o644)
+                if volume.exists():
+                    volume.chmod(0o755)
 
     def test_every_grep_checkpoint_has_a_fixture(self) -> None:
         self.assertEqual(sorted(self.checkpoints), sorted(GREP_FIXTURES))
+
+    def test_no_checkpoint_negates_grep(self) -> None:
+        # `! grep` turns grep's exit 2 (a read error) into a pass.
+        for checkpoint_id, text in command_checkpoints().items():
+            with self.subTest(checkpoint_id):
+                self.assertNotRegex(text, r"!\s*grep\b")
 
     def test_a_project_without_the_targets_passes(self) -> None:
         for checkpoint_id in GREP_FIXTURES:
@@ -870,6 +900,18 @@ class GrepCheckpointTest(unittest.TestCase):
                     self.outcome(checkpoint_id, "clean\n", readable=False), 0
                 )
 
+    @unittest.skipIf(os.geteuid() == 0, "root reads a directory without permissions")
+    def test_an_unrelated_unreadable_directory_passes(self) -> None:
+        for checkpoint_id in GREP_FIXTURES:
+            for content in (None, "clean\n"):
+                with self.subTest(checkpoint_id, content=content):
+                    self.assertEqual(
+                        self.outcome(
+                            checkpoint_id, content, unrelated_unreadable_dir=True
+                        ),
+                        0,
+                    )
+
     @unittest.skipIf(os.geteuid() == 0, "root reads a file without permissions")
     def test_sa15_an_unreadable_renovate_config_fails(self) -> None:
         data = yaml.safe_load(CHECKPOINTS.read_text())
@@ -884,6 +926,19 @@ class GrepCheckpointTest(unittest.TestCase):
                 self.assertNotEqual(run_checkpoint(sa15["command"], project), 0)
             finally:
                 config.chmod(0o644)
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads a file without permissions")
+    def test_sa_fastapi_02_an_unreadable_python_file_fails(self) -> None:
+        command = command_checkpoints()["SA-FASTAPI-02"]
+        with tempfile.TemporaryDirectory() as project:
+            module = Path(project, "app.py")
+            module.write_text("from pydantic import BaseModel\n")
+            self.assertEqual(run_checkpoint(command, project), 0)
+            module.chmod(0)
+            try:
+                self.assertNotEqual(run_checkpoint(command, project), 0)
+            finally:
+                module.chmod(0o644)
 
 
 if __name__ == "__main__":

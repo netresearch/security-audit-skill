@@ -84,8 +84,12 @@ mechanical:
   # a match and 2 when it cannot read a file or the regex is invalid; both
   # fail. A one-line `! grep` turned 2 into a pass, and the runner refuses `;`
   # on one line. Absent targets are dropped first, so a project without them
-  # still passes. The runner discards all output, so there is no
-  # `2>/dev/null`: a manual run shows grep's error.
+  # still passes. Checks over the whole tree list the files with find first
+  # (pruning the runner's default exclude directories) and grep each one: an
+  # unreadable directory elsewhere in the project, or a file deleted during
+  # the scan, does not fail them, an unreadable file of the searched type does.
+  # The runner discards all output, so grep has no `2>/dev/null`: a manual run
+  # shows grep's error.
   - id: SA-08
     type: script
     command: |
@@ -822,16 +826,34 @@ mechanical:
   - id: SA-IAC-09
     type: script
     command: |
-      grep -rqE 'cidr_blocks.*0\.0\.0\.0/0' --include='*.tf' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build .
-      test $? -eq 1
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qE 'cidr_blocks.*0\.0\.0\.0/0' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+        -o -type f \( -name '*.tf' \) -print0 2>/dev/null)
+      exit "$status"
     severity: warning
     desc: "Terraform security groups should not allow unrestricted ingress (0.0.0.0/0)"
 
   - id: SA-IAC-10
     type: script
     command: |
-      grep -rqE 'acl.*public' --include='*.tf' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build .
-      test $? -eq 1
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qE 'acl.*public' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+        -o -type f \( -name '*.tf' \) -print0 2>/dev/null)
+      exit "$status"
     severity: warning
     desc: "Terraform S3 buckets should not use public ACLs"
 
@@ -865,40 +887,85 @@ mechanical:
   - id: SA-FE-03
     type: script
     command: |
-      grep -rqE 'eval\s*\(' --include='*.js' --include='*.ts' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build .
-      test $? -eq 1
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qE 'eval\s*\(' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+        -o -type f \( -name '*.js' -o -name '*.ts' \) -print0 2>/dev/null)
+      exit "$status"
     severity: warning
     desc: "eval() in JavaScript enables code injection - use safer alternatives"
 
   - id: SA-FE-04
     type: script
     command: |
-      grep -rqE 'localStorage\.(set|get)Item.*(token|password|secret|key|credential|session)' --include='*.js' --include='*.ts' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build .
-      test $? -eq 1
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qE 'localStorage\.(set|get)Item.*(token|password|secret|key|credential|session)' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+        -o -type f \( -name '*.js' -o -name '*.ts' \) -print0 2>/dev/null)
+      exit "$status"
     severity: error
     desc: "Sensitive data (tokens, passwords, secrets) must not be stored in localStorage"
 
   - id: SA-FE-05
     type: script
     command: |
-      grep -rqE 'Access-Control-Allow-Origin.*\*' --include='*.php' --include='*.js' --include='*.conf' --include='*.yaml' --include='*.yml' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build .
-      test $? -eq 1
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qE 'Access-Control-Allow-Origin.*\*' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+        -o -type f \( -name '*.php' -o -name '*.js' -o -name '*.conf' -o -name '*.yaml' -o -name '*.yml' \) -print0 2>/dev/null)
+      exit "$status"
     severity: warning
     desc: "CORS wildcard (*) origin should be avoided - use specific allowed origins"
 
   - id: SA-FE-06
     type: script
     command: |
-      grep -rqE 'new Function\s*\(' --include='*.js' --include='*.ts' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build .
-      test $? -eq 1
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qE 'new Function\s*\(' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+        -o -type f \( -name '*.js' -o -name '*.ts' \) -print0 2>/dev/null)
+      exit "$status"
     severity: warning
     desc: "new Function() enables dynamic code execution - use safer alternatives"
 
   - id: SA-FE-07
     type: script
     command: |
-      grep -rqzPi --include='*.html' --include='*.htm' --include='*.twig' --include='*.tmpl' --include='*.gohtml' --include='*.tpl' --include='*.php' --include='*.erb' --include='*.hbs' --include='*.j2' --include='*.jinja' --include='*.njk' --include='*.cshtml' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build '<form\b(?!(?:<[?%][\s\S]*?[?%]>|[^>])*?\smethod\s*=\s*["\x27]?post(?![\w-]))(?:<[?%][\s\S]*?[?%]>|[^>])*>(?:(?!</form)[\s\S])*?password' .
-      test $? -eq 1
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qzPi '<form\b(?!(?:<[?%][\s\S]*?[?%]>|[^>])*?\smethod\s*=\s*["\x27]?post(?![\w-]))(?:<[?%][\s\S]*?[?%]>|[^>])*>(?:(?!</form)[\s\S])*?password' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+        -o -type f \( -name '*.html' -o -name '*.htm' -o -name '*.twig' -o -name '*.tmpl' -o -name '*.gohtml' -o -name '*.tpl' -o -name '*.php' -o -name '*.erb' -o -name '*.hbs' -o -name '*.j2' -o -name '*.jinja' -o -name '*.njk' -o -name '*.cshtml' \) -print0 2>/dev/null)
+      exit "$status"
     severity: warning
     desc: "A <form> without method=\"post\" whose body mentions a password is submitted as GET when JavaScript is off or before the submit handler is registered, putting the passwords in the URL, browser history and access logs (CWE-598). Declare method=\"post\"; when the endpoint accepts only JSON, also keep the submit button disabled until the handler is registered. Heuristic: a regular expression over template source, not an HTML parser (a > in a quoted attribute, </form in a comment or server code in the tag can mislead it); matches the word password anywhere in the form body, so also forms with password labels; framework-rendered tags (f:form, form_start) and component files (JSX, Vue, Svelte) are not covered, and method=\"dialog\" is reported too. See references/frontend-security.md section 9."
 
@@ -2361,10 +2428,19 @@ mechanical:
       bypass="def[[:space:]]+[[:alnum:]_]+[[:space:]]*\([^)]*:[[:space:]]*dict[[:space:]]*[,)]|^[[:space:]]+[[:alnum:]_]+[[:space:]]*:[[:space:]]*dict[[:space:]]*(=|#|$)|:[[:space:]]*Any[[:space:]]*[,)=]|extra[[:space:]]*=[[:space:]]*[\"']allow[\"']"
       status=0
       while IFS= read -r -d '' f; do
-        if grep -qE "$imports" "$f" && grep -qE "$bypass" "$f"; then
-          echo "Pydantic validation bypass in $f"
-          status=1
-        fi
+        # Exit 2 (unreadable file) must not read as "no match".
+        grep -qE "$imports" "$f"
+        case $? in
+          0) ;;
+          1) continue ;;
+          *) echo "Cannot read $f"; status=1; continue ;;
+        esac
+        grep -qE "$bypass" "$f"
+        case $? in
+          0) echo "Pydantic validation bypass in $f"; status=1 ;;
+          1) ;;
+          *) echo "Cannot read $f"; status=1 ;;
+        esac
       done < <(find . \( -name .git -o -name vendor -o -name node_modules -o -name .venv -o -name venv -o -name site-packages -o -name .tox -o -name __pycache__ -o -name .Build -o -name build -o -name dist \) -prune -o -type f -name '*.py' -print0)
       exit "$status"
     severity: warning
