@@ -79,22 +79,54 @@ mechanical:
     desc: "CI must run composer audit (directly or via netresearch security reusable workflow; Composer projects only)"
 
   # === XXE PREVENTION ===
-  # Use command type to avoid false positives from glob fallback to config files
+  # Use a grep script, not a glob target, to avoid false positives from glob fallback to config files
+  # Grep-based checks run as scripts: grep exits 1 for no match (pass), 0 for
+  # a match and 2 when it cannot read a file or the regex is invalid; both
+  # fail. A one-line `! grep` turned 2 into a pass, and the runner refuses `;`
+  # on one line. Absent targets are dropped first, so a project without them
+  # still passes. Checks over the whole tree list the files with find first
+  # (pruning .git, vendor, node_modules and .Build, as the former grep -r did)
+  # and grep each one: an
+  # unreadable directory elsewhere in the project, or a file deleted during
+  # the scan, does not fail them, an unreadable file of the searched type does.
+  # The runner discards all output, so grep has no `2>/dev/null`: a manual run
+  # shows grep's error.
   - id: SA-08
-    type: command
-    pattern: "! grep -rqF 'LIBXML_NOENT' --include='*.php' Classes/ 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      for t in Classes/; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqF 'LIBXML_NOENT' --include='*.php' "$@"
+      test $? -eq 1
     severity: error
     desc: "PHP files must not use LIBXML_NOENT flag that enables XXE"
 
   - id: SA-08b
-    type: command
-    pattern: "! grep -rqF 'LIBXML_DTDLOAD' --include='*.php' Classes/ 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      for t in Classes/; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqF 'LIBXML_DTDLOAD' --include='*.php' "$@"
+      test $? -eq 1
     severity: error
     desc: "PHP files must not use LIBXML_DTDLOAD flag that enables XXE"
 
   - id: SA-09
-    type: command
-    pattern: "! grep -rqF 'libxml_disable_entity_loader(false)' --include='*.php' Classes/ 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      for t in Classes/; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqF 'libxml_disable_entity_loader(false)' --include='*.php' "$@"
+      test $? -eq 1
     severity: error
     desc: "Must not explicitly enable XML entity loading (XXE vulnerability)"
 
@@ -121,10 +153,17 @@ mechanical:
     desc: "Direct use of $_REQUEST should be avoided (use framework request handling)"
 
   # === XSS PREVENTION ===
-  # Use command type to avoid false positives from glob fallback to config files
+  # Use a grep script, not a glob target, to avoid false positives from glob fallback to config files
   - id: SA-13
-    type: command
-    pattern: "! grep -rqF 'echo $' --include='*.php' Classes/ 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      for t in Classes/; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqF 'echo $' --include='*.php' "$@"
+      test $? -eq 1
     severity: warning
     desc: "Direct echo of variables may be XSS vulnerable - use htmlspecialchars()"
 
@@ -174,9 +213,12 @@ mechanical:
         [ -f "$f" ] || continue
         # A disabled config monitors nothing (strict JSON only, see SA-14).
         jq -e '.enabled == false' "$f" >/dev/null 2>&1 && continue
-        if ! grep -q enabledManagers "$f"; then
-          exit 0
-        fi
+        # Exit 2 (unreadable file) must not read as "no enabledManagers".
+        grep -q enabledManagers "$f"
+        case $? in
+          1) exit 0 ;;
+          2) exit 1 ;;
+        esac
         # The quotes make `composer` an exact manager name: `composer-custom`
         # in enabledManagers does not enable the composer manager.
         if tr -d '\n' < "$f" | grep -qE "enabledManagers[^]]*[\"']composer[\"']"; then
@@ -692,56 +734,127 @@ mechanical:
     desc: "Dockerfile must declare a non-root USER directive (missing USER means container runs as root)"
 
   - id: SA-IAC-02
-    type: command
-    pattern: "! grep -rqE '(COPY|ADD).*\\.env' Dockerfile* 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      for t in Dockerfile*; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqE '(COPY|ADD).*\.env' "$@"
+      test $? -eq 1
     severity: error
     desc: "Dockerfile must not copy .env files into image layers (secrets leak)"
 
   - id: SA-IAC-03
-    type: command
-    pattern: "! grep -rqE 'ARG.*(PASSWORD|SECRET|TOKEN|API_KEY)' Dockerfile* 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      for t in Dockerfile*; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqE 'ARG.*(PASSWORD|SECRET|TOKEN|API_KEY)' "$@"
+      test $? -eq 1
     severity: error
     desc: "Dockerfile ARG must not contain secrets (visible in image history)"
 
   - id: SA-IAC-04
-    type: command
-    pattern: "! grep -rqE '^FROM\\s+\\w+\\s*$' Dockerfile* 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      for t in Dockerfile*; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqE '^FROM\s+\w+\s*$' "$@"
+      test $? -eq 1
     severity: warning
     desc: "Dockerfile base images should be pinned to specific tags or digests, not latest"
 
   - id: SA-IAC-05
-    type: command
-    pattern: "! grep -rqE 'privileged:\\s*true' docker-compose*.yml 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      for t in docker-compose*.yml; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqE 'privileged:\s*true' "$@"
+      test $? -eq 1
     severity: error
     desc: "Docker Compose must not use privileged mode (container escape risk)"
 
   - id: SA-IAC-06
-    type: command
-    pattern: "! grep -rqE '/var/run/docker\\.sock' docker-compose*.yml 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      for t in docker-compose*.yml; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqE '/var/run/docker\.sock' "$@"
+      test $? -eq 1
     severity: error
     desc: "Docker Compose must not mount Docker socket (container escape risk)"
 
   - id: SA-IAC-07
-    type: command
-    pattern: "! grep -rqE 'runAsUser:\\s*0' k8s/ kubernetes/ deploy/ manifests/ charts/ 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      for t in k8s/ kubernetes/ deploy/ manifests/ charts/; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqE 'runAsUser:\s*0' "$@"
+      test $? -eq 1
     severity: error
     desc: "Kubernetes pods must not run as root (runAsUser: 0)"
 
   - id: SA-IAC-08
-    type: command
-    pattern: "! grep -rqE 'hostNetwork:\\s*true' k8s/ kubernetes/ deploy/ manifests/ charts/ 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      for t in k8s/ kubernetes/ deploy/ manifests/ charts/; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqE 'hostNetwork:\s*true' "$@"
+      test $? -eq 1
     severity: error
     desc: "Kubernetes pods should not use host networking"
 
   - id: SA-IAC-09
-    type: command
-    pattern: "! grep -rqE 'cidr_blocks.*0\\.0\\.0\\.0/0' --include='*.tf' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build . 2>/dev/null"
+    type: script
+    command: |
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qE 'cidr_blocks.*0\.0\.0\.0/0' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
+        -o -type f \( -name '*.tf' \) -print0 2>/dev/null)
+      exit "$status"
     severity: warning
     desc: "Terraform security groups should not allow unrestricted ingress (0.0.0.0/0)"
 
   - id: SA-IAC-10
-    type: command
-    pattern: "! grep -rqE 'acl.*public' --include='*.tf' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build . 2>/dev/null"
+    type: script
+    command: |
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qE 'acl.*public' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
+        -o -type f \( -name '*.tf' \) -print0 2>/dev/null)
+      exit "$status"
     severity: warning
     desc: "Terraform S3 buckets should not use public ACLs"
 
@@ -773,39 +886,101 @@ mechanical:
     desc: "document.write() may enable DOM-based XSS - use DOM manipulation methods"
 
   - id: SA-FE-03
-    type: command
-    pattern: "! grep -rqE 'eval\\s*\\(' --include='*.js' --include='*.ts' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build . 2>/dev/null"
+    type: script
+    command: |
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qE 'eval\s*\(' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
+        -o -type f \( -name '*.js' -o -name '*.ts' \) -print0 2>/dev/null)
+      exit "$status"
     severity: warning
     desc: "eval() in JavaScript enables code injection - use safer alternatives"
 
   - id: SA-FE-04
-    type: command
-    pattern: "! grep -rqE 'localStorage\\.(set|get)Item.*(token|password|secret|key|credential|session)' --include='*.js' --include='*.ts' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build . 2>/dev/null"
+    type: script
+    command: |
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qE 'localStorage\.(set|get)Item.*(token|password|secret|key|credential|session)' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
+        -o -type f \( -name '*.js' -o -name '*.ts' \) -print0 2>/dev/null)
+      exit "$status"
     severity: error
     desc: "Sensitive data (tokens, passwords, secrets) must not be stored in localStorage"
 
   - id: SA-FE-05
-    type: command
-    pattern: "! grep -rqE 'Access-Control-Allow-Origin.*\\*' --include='*.php' --include='*.js' --include='*.conf' --include='*.yaml' --include='*.yml' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build . 2>/dev/null"
+    type: script
+    command: |
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qE 'Access-Control-Allow-Origin.*\*' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
+        -o -type f \( -name '*.php' -o -name '*.js' -o -name '*.conf' -o -name '*.yaml' -o -name '*.yml' \) -print0 2>/dev/null)
+      exit "$status"
     severity: warning
     desc: "CORS wildcard (*) origin should be avoided - use specific allowed origins"
 
   - id: SA-FE-06
-    type: command
-    pattern: "! grep -rqE 'new Function\\s*\\(' --include='*.js' --include='*.ts' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build . 2>/dev/null"
+    type: script
+    command: |
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qE 'new Function\s*\(' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
+        -o -type f \( -name '*.js' -o -name '*.ts' \) -print0 2>/dev/null)
+      exit "$status"
     severity: warning
     desc: "new Function() enables dynamic code execution - use safer alternatives"
 
   - id: SA-FE-07
-    type: command
-    pattern: "! grep -rqzPi --include='*.html' --include='*.htm' --include='*.twig' --include='*.tmpl' --include='*.gohtml' --include='*.tpl' --include='*.php' --include='*.erb' --include='*.hbs' --include='*.j2' --include='*.jinja' --include='*.njk' --include='*.cshtml' --exclude-dir=.git --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.Build '<form\\b(?!(?:<[?%][\\s\\S]*?[?%]>|[^>])*?\\smethod\\s*=\\s*[\"\\x27]?post(?![\\w-]))(?:<[?%][\\s\\S]*?[?%]>|[^>])*>(?:(?!</form)[\\s\\S])*?password' . 2>/dev/null"
+    type: script
+    command: |
+      status=0
+      while IFS= read -r -d '' f; do
+        grep -qzPi '<form\b(?!(?:<[?%][\s\S]*?[?%]>|[^>])*?\smethod\s*=\s*["\x27]?post(?![\w-]))(?:<[?%][\s\S]*?[?%]>|[^>])*>(?:(?!</form)[\s\S])*?password' "$f"
+        case $? in
+          0) exit 1 ;;
+          1) ;;
+          *) [ -e "$f" ] && status=1 ;;
+        esac
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
+        -o -type f \( -name '*.html' -o -name '*.htm' -o -name '*.twig' -o -name '*.tmpl' -o -name '*.gohtml' -o -name '*.tpl' -o -name '*.php' -o -name '*.erb' -o -name '*.hbs' -o -name '*.j2' -o -name '*.jinja' -o -name '*.njk' -o -name '*.cshtml' \) -print0 2>/dev/null)
+      exit "$status"
     severity: warning
     desc: "A <form> without method=\"post\" whose body mentions a password is submitted as GET when JavaScript is off or before the submit handler is registered, putting the passwords in the URL, browser history and access logs (CWE-598). Declare method=\"post\"; when the endpoint accepts only JSON, also keep the submit button disabled until the handler is registered. Heuristic: a regular expression over template source, not an HTML parser (a > in a quoted attribute, </form in a comment or server code in the tag can mislead it); matches the word password anywhere in the form body, so also forms with password labels; framework-rendered tags (f:form, form_start) and component files (JSX, Vue, Svelte) are not covered, and method=\"dialog\" is reported too. See references/frontend-security.md section 9."
 
   # === AI/LLM AGENT SECURITY ===
   - id: SA-AI-01
-    type: command
-    pattern: "! grep -rqE '(api_key|apiKey|API_KEY|secret|password|token)\\s*[:=]\\s*[\"'\\''](sk-|AKIA|ghp_|ghs_)' SKILL.md AGENTS.md CLAUDE.md .claude/ 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      for t in SKILL.md AGENTS.md CLAUDE.md .claude/; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqE '(api_key|apiKey|API_KEY|secret|password|token)\s*[:=]\s*["'\''](sk-|AKIA|ghp_|ghs_)' "$@"
+      test $? -eq 1
     severity: error
     desc: "AI agent config files must not contain hardcoded API keys or secrets"
 
@@ -887,14 +1062,38 @@ mechanical:
     desc: "Claude Code project settings must not disable hooks or pre-approve --no-verify / --force / dangerouslyDisableSandbox, directly or through a wildcard git/Bash allow rule"
 
   - id: SA-AI-03
-    type: command
-    pattern: "! grep -rqE 'Bash\\(\\*\\)|allowed-tools:.*Bash\\b[^(]' SKILL.md skills/*/SKILL.md 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      # An unreadable parent hides its matches from the glob: fail, not pass.
+      for d in skills skills/*/; do
+        [ -d "$d" ] || continue
+        [ -r "$d" ] && [ -x "$d" ] || exit 1
+      done
+      for t in SKILL.md skills/*/SKILL.md; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqE 'Bash\(\*\)|allowed-tools:.*Bash\b[^(]' "$@"
+      test $? -eq 1
     severity: warning
     desc: "AI skills should not grant unrestricted Bash access - scope to specific commands"
 
   - id: SA-AI-04
-    type: command
-    pattern: "! grep -rqE '\"version\"\\s*:\\s*\"latest\"' .claude/mcp*.json mcp.json 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      # An unreadable parent hides its matches from the glob: fail, not pass.
+      for d in .claude; do
+        [ -d "$d" ] || continue
+        [ -r "$d" ] && [ -x "$d" ] || exit 1
+      done
+      for t in .claude/mcp*.json mcp.json; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqE '"version"\s*:\s*"latest"' "$@"
+      test $? -eq 1
     severity: warning
     desc: "MCP server versions should be pinned, not 'latest' (supply chain risk)"
 
@@ -2240,10 +2439,19 @@ mechanical:
       bypass="def[[:space:]]+[[:alnum:]_]+[[:space:]]*\([^)]*:[[:space:]]*dict[[:space:]]*[,)]|^[[:space:]]+[[:alnum:]_]+[[:space:]]*:[[:space:]]*dict[[:space:]]*(=|#|$)|:[[:space:]]*Any[[:space:]]*[,)=]|extra[[:space:]]*=[[:space:]]*[\"']allow[\"']"
       status=0
       while IFS= read -r -d '' f; do
-        if grep -qE "$imports" "$f" && grep -qE "$bypass" "$f"; then
-          echo "Pydantic validation bypass in $f"
-          status=1
-        fi
+        # Exit 2 (unreadable file) must not read as "no match".
+        grep -qE "$imports" "$f"
+        case $? in
+          0) ;;
+          1) continue ;;
+          *) [ -e "$f" ] && { echo "Cannot read $f"; status=1; }; continue ;;
+        esac
+        grep -qE "$bypass" "$f"
+        case $? in
+          0) echo "Pydantic validation bypass in $f"; status=1 ;;
+          1) ;;
+          *) [ -e "$f" ] && { echo "Cannot read $f"; status=1; } ;;
+        esac
       done < <(find . \( -name .git -o -name vendor -o -name node_modules -o -name .venv -o -name venv -o -name site-packages -o -name .tox -o -name __pycache__ -o -name .Build -o -name build -o -name dist \) -prune -o -type f -name '*.py' -print0)
       exit "$status"
     severity: warning
@@ -3528,8 +3736,15 @@ llm_reviews:
 
   # === EXCEPTION TYPE CONSISTENCY ===
   - id: SA-58
-    type: command
-    target: "! grep -rqP 'throw\\s+new\\s+\\\\?(RuntimeException|BadMethodCallException|\\\\Exception)\\s*\\(' --include='*Provider*.php' --include='*Client*.php' --include='*Connector*.php' --include='*Adapter*.php' Classes/ 2>/dev/null"
+    type: script
+    command: |
+      shopt -s nullglob
+      for t in Classes/; do
+        [ -e "$t" ] && set -- "$@" "$t"
+      done
+      [ $# -gt 0 ] || exit 0
+      grep -rqP 'throw\s+new\s+\\?(RuntimeException|BadMethodCallException|\\Exception)\s*\(' --include='*Provider*.php' --include='*Client*.php' --include='*Connector*.php' --include='*Adapter*.php' "$@"
+      test $? -eq 1
     severity: warning
     desc: "Provider/Client/Connector classes should use domain-specific exceptions, not generic RuntimeException or \\Exception"
 
