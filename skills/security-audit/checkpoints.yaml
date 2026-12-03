@@ -1064,6 +1064,11 @@ mechanical:
     type: script
     command: |
       shopt -s nullglob
+      # An unreadable parent hides its matches from the glob: fail, not pass.
+      for d in skills skills/*/; do
+        [ -e "$d" ] || continue
+        [ -r "$d" ] && [ -x "$d" ] || exit 1
+      done
       for t in SKILL.md skills/*/SKILL.md; do
         [ -e "$t" ] && set -- "$@" "$t"
       done
@@ -1077,6 +1082,11 @@ mechanical:
     type: script
     command: |
       shopt -s nullglob
+      # An unreadable parent hides its matches from the glob: fail, not pass.
+      for d in .claude; do
+        [ -e "$d" ] || continue
+        [ -r "$d" ] && [ -x "$d" ] || exit 1
+      done
       for t in .claude/mcp*.json mcp.json; do
         [ -e "$t" ] && set -- "$@" "$t"
       done

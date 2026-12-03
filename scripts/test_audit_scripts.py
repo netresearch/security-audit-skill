@@ -940,6 +940,27 @@ class GrepCheckpointTest(unittest.TestCase):
             finally:
                 module.chmod(0o644)
 
+    @unittest.skipIf(os.geteuid() == 0, "root reads a directory without permissions")
+    def test_an_unreadable_parent_of_a_glob_target_fails(self) -> None:
+        # nullglob drops a pattern whose parent cannot be listed, so the match
+        # inside would go unsearched and the check would pass.
+        commands = command_checkpoints()
+        for checkpoint_id, parent, name, content in (
+            ("SA-AI-03", "skills/x", "SKILL.md", "allowed-tools: Bash(*)\n"),
+            ("SA-AI-04", ".claude", "mcp.json", '{"version": "latest"}\n'),
+        ):
+            with self.subTest(checkpoint_id), tempfile.TemporaryDirectory() as project:
+                directory = Path(project, parent)
+                directory.mkdir(parents=True)
+                Path(directory, name).write_text(content)
+                directory.chmod(0)
+                try:
+                    self.assertNotEqual(
+                        run_checkpoint(commands[checkpoint_id], project), 0
+                    )
+                finally:
+                    directory.chmod(0o755)
+
 
 if __name__ == "__main__":
     unittest.main()
