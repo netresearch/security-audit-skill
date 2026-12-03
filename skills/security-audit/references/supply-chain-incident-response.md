@@ -139,7 +139,7 @@ gh api orgs/ORG/actions/permissions -X PUT \
   --field sha_pinning_required=true
 ```
 
-**Note:** Reusable workflows (e.g., `netresearch/.github/.github/workflows/reusable.yml@main`) are exempt from SHA pinning requirements. GitHub enforces pinning only on actions (`uses: owner/action@sha`), not on workflow calls (`uses: owner/repo/.github/workflows/file.yml@ref`).
+**Note:** Reusable workflows (e.g., `lufox-digital/.github/.github/workflows/reusable.yml@main`) are exempt from SHA pinning requirements. GitHub enforces pinning only on actions (`uses: owner/action@sha`), not on workflow calls (`uses: owner/repo/.github/workflows/file.yml@ref`).
 
 ### Step 2: Batch SHA-Pin All Actions
 
