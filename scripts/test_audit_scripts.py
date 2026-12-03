@@ -961,6 +961,39 @@ class GrepCheckpointTest(unittest.TestCase):
                 finally:
                     directory.chmod(0o755)
 
+    def test_a_plain_file_named_like_a_glob_parent_passes(self) -> None:
+        commands = command_checkpoints()
+        for checkpoint_id, name in (("SA-AI-03", "skills"), ("SA-AI-04", ".claude")):
+            with self.subTest(checkpoint_id), tempfile.TemporaryDirectory() as project:
+                Path(project, name).write_text("not a directory\n")
+                self.assertEqual(run_checkpoint(commands[checkpoint_id], project), 0)
+
+    def test_a_match_under_a_build_directory_fails(self) -> None:
+        # The tree-wide checks prune only what the former grep -r excluded;
+        # build/ and out/ often hold Dockerfiles, nginx and Terraform configs.
+        tree_wide = (
+            "SA-IAC-09",
+            "SA-IAC-10",
+            "SA-FE-03",
+            "SA-FE-04",
+            "SA-FE-05",
+            "SA-FE-06",
+            "SA-FE-07",
+        )
+        for checkpoint_id in tree_wide:
+            path, content = GREP_FIXTURES[checkpoint_id]
+            for directory in ("build/package", "out"):
+                with (
+                    self.subTest(checkpoint_id, directory=directory),
+                    tempfile.TemporaryDirectory() as project,
+                ):
+                    target = Path(project, directory, Path(path).name)
+                    target.parent.mkdir(parents=True)
+                    target.write_text(content)
+                    self.assertNotEqual(
+                        run_checkpoint(self.checkpoints[checkpoint_id], project), 0
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -85,7 +85,8 @@ mechanical:
   # fail. A one-line `! grep` turned 2 into a pass, and the runner refuses `;`
   # on one line. Absent targets are dropped first, so a project without them
   # still passes. Checks over the whole tree list the files with find first
-  # (pruning the runner's default exclude directories) and grep each one: an
+  # (pruning .git, vendor, node_modules and .Build, as the former grep -r did)
+  # and grep each one: an
   # unreadable directory elsewhere in the project, or a file deleted during
   # the scan, does not fail them, an unreadable file of the searched type does.
   # The runner discards all output, so grep has no `2>/dev/null`: a manual run
@@ -834,7 +835,7 @@ mechanical:
           1) ;;
           *) [ -e "$f" ] && status=1 ;;
         esac
-      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
         -o -type f \( -name '*.tf' \) -print0 2>/dev/null)
       exit "$status"
     severity: warning
@@ -851,7 +852,7 @@ mechanical:
           1) ;;
           *) [ -e "$f" ] && status=1 ;;
         esac
-      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
         -o -type f \( -name '*.tf' \) -print0 2>/dev/null)
       exit "$status"
     severity: warning
@@ -895,7 +896,7 @@ mechanical:
           1) ;;
           *) [ -e "$f" ] && status=1 ;;
         esac
-      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
         -o -type f \( -name '*.js' -o -name '*.ts' \) -print0 2>/dev/null)
       exit "$status"
     severity: warning
@@ -912,7 +913,7 @@ mechanical:
           1) ;;
           *) [ -e "$f" ] && status=1 ;;
         esac
-      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
         -o -type f \( -name '*.js' -o -name '*.ts' \) -print0 2>/dev/null)
       exit "$status"
     severity: error
@@ -929,7 +930,7 @@ mechanical:
           1) ;;
           *) [ -e "$f" ] && status=1 ;;
         esac
-      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
         -o -type f \( -name '*.php' -o -name '*.js' -o -name '*.conf' -o -name '*.yaml' -o -name '*.yml' \) -print0 2>/dev/null)
       exit "$status"
     severity: warning
@@ -946,7 +947,7 @@ mechanical:
           1) ;;
           *) [ -e "$f" ] && status=1 ;;
         esac
-      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
         -o -type f \( -name '*.js' -o -name '*.ts' \) -print0 2>/dev/null)
       exit "$status"
     severity: warning
@@ -963,7 +964,7 @@ mechanical:
           1) ;;
           *) [ -e "$f" ] && status=1 ;;
         esac
-      done < <(find . -type d \( -name .git -o -name .svn -o -name .hg -o -name vendor -o -name node_modules -o -name .Build -o -name .build -o -name build -o -name Documentation-GENERATED-temp -o -name .idea -o -name .vscode -o -name coverage -o -name .nyc_output -o -name __pycache__ -o -name .pytest_cache -o -name .tox -o -name target -o -name dist -o -name out -o -path '*/var/cache' -o -path '*/.ddev/.global_commands' -o -path '*/.ddev/db_snapshots' \) -prune \
+      done < <(find . -type d \( -name .git -o -name vendor -o -name node_modules -o -name .Build \) -prune \
         -o -type f \( -name '*.html' -o -name '*.htm' -o -name '*.twig' -o -name '*.tmpl' -o -name '*.gohtml' -o -name '*.tpl' -o -name '*.php' -o -name '*.erb' -o -name '*.hbs' -o -name '*.j2' -o -name '*.jinja' -o -name '*.njk' -o -name '*.cshtml' \) -print0 2>/dev/null)
       exit "$status"
     severity: warning
@@ -1066,7 +1067,7 @@ mechanical:
       shopt -s nullglob
       # An unreadable parent hides its matches from the glob: fail, not pass.
       for d in skills skills/*/; do
-        [ -e "$d" ] || continue
+        [ -d "$d" ] || continue
         [ -r "$d" ] && [ -x "$d" ] || exit 1
       done
       for t in SKILL.md skills/*/SKILL.md; do
@@ -1084,7 +1085,7 @@ mechanical:
       shopt -s nullglob
       # An unreadable parent hides its matches from the glob: fail, not pass.
       for d in .claude; do
-        [ -e "$d" ] || continue
+        [ -d "$d" ] || continue
         [ -r "$d" ] && [ -x "$d" ] || exit 1
       done
       for t in .claude/mcp*.json mcp.json; do
@@ -2443,13 +2444,13 @@ mechanical:
         case $? in
           0) ;;
           1) continue ;;
-          *) echo "Cannot read $f"; status=1; continue ;;
+          *) [ -e "$f" ] && { echo "Cannot read $f"; status=1; }; continue ;;
         esac
         grep -qE "$bypass" "$f"
         case $? in
           0) echo "Pydantic validation bypass in $f"; status=1 ;;
           1) ;;
-          *) echo "Cannot read $f"; status=1 ;;
+          *) [ -e "$f" ] && { echo "Cannot read $f"; status=1; } ;;
         esac
       done < <(find . \( -name .git -o -name vendor -o -name node_modules -o -name .venv -o -name venv -o -name site-packages -o -name .tox -o -name __pycache__ -o -name .Build -o -name build -o -name dist \) -prune -o -type f -name '*.py' -print0)
       exit "$status"
