@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
-# SPDX-FileCopyrightText: Netresearch DTT GmbH
+# SPDX-FileCopyrightText: Lufox Digital GmbH
 # Secrets Scanner Module
 # Scans projects for leaked secrets using TruffleHog and fallback regex patterns.
 #

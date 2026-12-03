@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
-<!-- SPDX-FileCopyrightText: Netresearch DTT GmbH -->
+<!-- SPDX-FileCopyrightText: Lufox Digital GmbH -->
 
 # Security Policy
 
@@ -27,7 +27,7 @@ fix is available.
 ### Security Contact
 
 For sensitive disclosures or if GitHub PVR is unavailable, contact us via
-[our website](https://www.netresearch.de/).
+[our website](https://www.lufox.de/).
 
 ## Response SLAs
 
