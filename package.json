@@ -5,13 +5,13 @@
   "description": "Lufox AI skill for security audits (OWASP, CWE, CVSS). Universal patterns + deep PHP/TYPO3 scanning with 80+ checkpoints.",
   "license": "(MIT AND CC-BY-SA-4.0)",
   "author": "Lufox Digital GmbH (https://www.lufox.de/)",
-  "homepage": "https://github.com/netresearch/security-audit-skill",
+  "homepage": "https://github.com/lufox-digital/security-audit-skill",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/netresearch/security-audit-skill.git"
+    "url": "git+https://github.com/lufox-digital/security-audit-skill.git"
   },
   "bugs": {
-    "url": "https://github.com/netresearch/security-audit-skill/issues"
+    "url": "https://github.com/lufox-digital/security-audit-skill/issues"
   },
   "keywords": [
     "ai-agent-skill",
