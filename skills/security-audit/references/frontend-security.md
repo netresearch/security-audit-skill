@@ -1011,7 +1011,7 @@ off, Enter on the change page navigated to
 the reset page to `/reset-password?new_password=…&confirm_password=…`. The
 forgot-password form has no password field; a native submit of it puts the
 username or e-mail address in the URL. Fixed in
-[netresearch/ldap-selfservice-password-changer#741](https://github.com/netresearch/ldap-selfservice-password-changer/pull/741).
+[lufox-digital/ldap-selfservice-password-changer#741](https://github.com/lufox-digital/ldap-selfservice-password-changer/pull/741).
 
 ### Vulnerable Example
 

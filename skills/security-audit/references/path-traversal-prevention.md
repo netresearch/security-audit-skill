@@ -346,7 +346,7 @@ final class PathValidator
 
 ## Identifiers in Outgoing Request Paths
 
-A client that builds a REST URL from an identifier it was given (`f"rest/api/2/issue/{key}/worklog/{wid}"`) has the same flaw on the request side: the identifier can make the request address another resource. This matters when an agent passes on a key or an id it read in someone else's text. Shapes that retarget a request, measured with Python `requests` 2.x and atlassian-python-api 3.41 in [netresearch/jira-skill#347](https://github.com/netresearch/jira-skill/pull/347):
+A client that builds a REST URL from an identifier it was given (`f"rest/api/2/issue/{key}/worklog/{wid}"`) has the same flaw on the request side: the identifier can make the request address another resource. This matters when an agent passes on a key or an id it read in someone else's text. Shapes that retarget a request, measured with Python `requests` 2.x and atlassian-python-api 3.41 in [lufox-digital/jira-skill#347](https://github.com/lufox-digital/jira-skill/pull/347):
 
 | Identifier | What is sent |
 |---|---|

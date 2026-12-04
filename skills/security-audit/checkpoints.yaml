@@ -3212,7 +3212,7 @@ llm_reviews:
       opposite of a finding.
     severity: error
     provenance: org-policy
-    source: https://github.com/netresearch/security-audit-skill
+    source: https://github.com/lufox-digital/security-audit-skill
     desc: "Agent instructions must not direct agents to bypass hooks, sandbox, reviews or force-push without lease"
   # === HARDCODED CREDENTIALS REVIEW ===
   - id: SA-16

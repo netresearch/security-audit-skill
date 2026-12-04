@@ -8,7 +8,7 @@ compatibility: "Requires uv (runs the hook on Python 3.11 or later), grep, jq, g
 metadata:
   author: Lufox Digital GmbH
   version: "2.11.14"
-  repository: https://github.com/netresearch/security-audit-skill
+  repository: https://github.com/lufox-digital/security-audit-skill
 allowed-tools: Bash(grep:*) Bash(jq:*) Bash(gh:*) Read Glob Grep
 ---
 
@@ -68,4 +68,4 @@ Dispatcher detects the stack from indicator files and runs matching `scripts/sca
 
 ---
 
-> Contributing: https://github.com/netresearch/security-audit-skill
+> Contributing: https://github.com/lufox-digital/security-audit-skill

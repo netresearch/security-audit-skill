@@ -11,7 +11,7 @@
 | 1.x | No: security fixes ended on 2026-08-07 |
 | < 1.0 | No |
 
-Support follows the [organisation's supported-versions rule](https://github.com/netresearch/.github/blob/main/SECURITY.md#supported-versions): the current major version receives fixes, and the previous major version receives security fixes for six months after the next major version is released. 2.x has been the current major version since v2.1.0 (2026-02-07), so 1.x was eligible for security fixes until 2026-08-07. When 3.0 is released, 2.x receives security fixes for six more months.
+Support follows the [organisation's supported-versions rule](https://github.com/lufox-digital/.github/blob/main/SECURITY.md#supported-versions): the current major version receives fixes, and the previous major version receives security fixes for six months after the next major version is released. 2.x has been the current major version since v2.1.0 (2026-02-07), so 1.x was eligible for security fixes until 2026-08-07. When 3.0 is released, 2.x receives security fixes for six more months.
 
 ## Reporting a Vulnerability
 
@@ -20,7 +20,7 @@ this project, please report it responsibly.
 
 ### Preferred Method: GitHub Private Vulnerability Reporting
 
-Report vulnerabilities through [GitHub Private Vulnerability Reporting](https://github.com/netresearch/security-audit-skill/security/advisories/new).
+Report vulnerabilities through [GitHub Private Vulnerability Reporting](https://github.com/lufox-digital/security-audit-skill/security/advisories/new).
 This creates a private advisory visible only to repository maintainers until a
 fix is available.
 
@@ -133,4 +133,4 @@ If you report a valid vulnerability, we will:
 ## Questions
 
 For non-vulnerability security questions about this project, open a
-[GitHub Discussion](https://github.com/netresearch/security-audit-skill/discussions).
+[GitHub Discussion](https://github.com/lufox-digital/security-audit-skill/discussions).
