@@ -62,3 +62,12 @@ repos:
     rev: v0.11.0.1
     hooks:
       - id: shellcheck
+
+  - repo: local
+    hooks:
+      - id: ty
+        name: ty check
+        entry: env -u VIRTUAL_ENV uvx ty check --exclude .skill-repo-tools
+        language: system
+        pass_filenames: false
+        types: [python]

@@ -582,7 +582,9 @@ class NpmAuditRegistryTest(unittest.TestCase):
             def handle_one(self) -> None:
                 length = int(self.headers.get("content-length") or 0)
                 self.rfile.read(length)
-                port = self.server.server_address[1]
+                server = self.server
+                assert isinstance(server, http.server.HTTPServer)
+                port = server.server_port
                 requests.setdefault(port, []).append(
                     (self.path, self.headers.get("authorization"))
                 )
@@ -603,7 +605,7 @@ class NpmAuditRegistryTest(unittest.TestCase):
 
             do_GET = do_POST = handle_one
 
-            def log_message(self, *args: object) -> None:
+            def log_message(self, format: str, *args: object) -> None:
                 pass
 
         self.servers = [
